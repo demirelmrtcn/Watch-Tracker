@@ -1,0 +1,123 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  username      String    @unique
+  email         String    @unique
+  passwordHash  String
+  avatarUrl     String?
+  createdAt     DateTime  @default(now())
+
+  watchLogs       WatchLog[]
+  watchlist        Watchlist[]
+  seasonProgress  SeasonProgress[]
+  collections     Collection[]
+}
+
+model Media {
+  id            Int       @id @default(autoincrement())
+  tmdbId        String?
+  title         String
+  originalTitle String?
+  mediaType     String    // "movie" | "tv"
+  posterPath    String?
+  backdropPath  String?
+  overview      String?
+  releaseDate   String?
+  tmdbRating    Float?
+  runtime       Int?
+  genres        String?   // JSON string
+  createdAt     DateTime  @default(now())
+
+  watchLogs       WatchLog[]
+  watchlist        Watchlist[]
+  seasonProgress  SeasonProgress[]
+  collectionItems CollectionItem[]
+
+  @@unique([tmdbId, mediaType])
+}
+
+model WatchLog {
+  id            Int       @id @default(autoincrement())
+  userId        String
+  mediaId       Int
+  watchedDate   DateTime
+  seasonNumber  Int?
+  episodeNumber Int?
+  userRating    Int?      // 1-10
+  notes         String?
+  createdAt     DateTime  @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  media Media @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([mediaId])
+}
+
+model Watchlist {
+  id        Int       @id @default(autoincrement())
+  userId    String
+  mediaId   Int
+  priority  String    @default("medium") // "high" | "medium" | "low"
+  notes     String?
+  addedAt   DateTime  @default(now())
+  sortOrder Int       @default(0)
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  media Media @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, mediaId])
+  @@index([userId])
+}
+
+model SeasonProgress {
+  id              Int       @id @default(autoincrement())
+  userId          String
+  mediaId         Int
+  seasonNumber    Int
+  totalEpisodes   Int       @default(0)
+  watchedEpisodes Int       @default(0)
+  status          String    @default("watching") // "watching" | "completed" | "dropped"
+  updatedAt       DateTime  @updatedAt
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  media Media @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, mediaId, seasonNumber])
+  @@index([userId])
+}
+
+model Collection {
+  id          Int       @id @default(autoincrement())
+  userId      String
+  name        String
+  description String?
+  posterPath  String?
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+
+  user  User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items CollectionItem[]
+
+  @@index([userId])
+}
+
+model CollectionItem {
+  id           Int @id @default(autoincrement())
+  collectionId Int
+  mediaId      Int
+  sortOrder    Int @default(0)
+
+  collection Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  media      Media      @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@unique([collectionId, mediaId])
+}
